@@ -9,18 +9,22 @@ ARCHIVE="$BACKUP_DIR/backup_$DATE.tar.gz"
 MAX_BACKUPS=5
 
 # Dossiers de configuration des containers à sauvegarder
+# (les dossiers absents, ex. Plex si tu utilises Jellyfin, sont simplement ignorés)
 CONFIG_FOLDERS=(
     "$CONFIG_DIR/gluetun/config"
     "$CONFIG_DIR/qbittorrent/config"
     "$CONFIG_DIR/prowlarr/config"
     "$CONFIG_DIR/sonarr/config"
     "$CONFIG_DIR/radarr/config"
+    "$CONFIG_DIR/lidarr/config"
     "$CONFIG_DIR/bazarr/config"
     "$CONFIG_DIR/seerr/config"
     "$CONFIG_DIR/flaresolverr/config"
     "$CONFIG_DIR/cleanuparr/config"
     "$CONFIG_DIR/tautulli/config"
     "$CONFIG_DIR/plex/config"
+    "$CONFIG_DIR/jellyfin/config"
+    "$CONFIG_DIR/portainer/config"
 )
 
 # Fichiers de déploiement à sauvegarder

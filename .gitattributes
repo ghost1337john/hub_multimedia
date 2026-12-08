@@ -1,0 +1,4 @@
+# Scripts et fichiers de config toujours en LF (sinon erreurs sous Linux après un clone Windows)
+*.sh          text eol=lf
+*.yml         text eol=lf
+.env*         text eol=lf
