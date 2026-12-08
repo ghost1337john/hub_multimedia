@@ -1,0 +1,39 @@
+# =====================================================================
+#  Renamarr — modèle de configuration pour le Hub Multimédia
+#  À copier dans /app/renamarr/config.yaml AVANT de démarrer le container :
+#    sudo mkdir -p /app/renamarr
+#    sudo cp sources/renamarr/config.yaml.example /app/renamarr/config.yaml
+#  Documentation : https://github.com/fooxytv/Renamarr
+#
+#  Les chemins ci-dessous sont ceux vus DANS le container
+#  (/data -> /media/movies, /data2 -> /media/tv, voir docker-compose.yml).
+# =====================================================================
+
+omdb:
+  # Lue depuis la variable OMDB_API_KEY du .env
+  api_key: "${OMDB_API_KEY}"
+
+directories:
+  movies:
+    watch: /media/movies
+    output: /media/movies
+  tv:
+    watch: /media/tv
+    output: /media/tv
+
+options:
+  # true = aperçu uniquement. Passer à false seulement après avoir vérifié
+  # les propositions dans l'interface web (et RENAMARR_DRY_RUN=false dans le .env).
+  dry_run: true
+  # Intervalle entre deux analyses, en secondes (21600 = 6 h)
+  scan_interval: 21600
+  min_file_age: 0
+
+duplicates:
+  # move = déplace les doublons dans duplicates_folder (rien n'est supprimé)
+  action: move
+  duplicates_folder: /media/duplicates
+
+naming:
+  movies: "{title} ({year})/{title} ({year}){ext}"
+  tv: "{show}/Season {season:02d}/{show} - S{season:02d}E{episode:02d} - {episode_title}{ext}"

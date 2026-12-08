@@ -70,6 +70,7 @@ Le serveur multimédia est **au choix : Plex ou Jellyfin**.
 | 12 | 🛡️ **FlareSolverr** | Contournement Cloudflare pour Prowlarr | 8191 |
 | 13 | 🐳 **Portainer** *(profil `portainer`, optionnel)* | Gestion des containers en WebUI | 9000 |
 | 14 | 🧹 **Cleanuparr** | Nettoyage automatisé des téléchargements | 11011 |
+| 15 | 🏷️ **Renamarr** *(profil `renamarr`, optionnel)* | Renommage des fichiers existants (avec validation) | 8090 |
 
 > 🔒 **qBittorrent**, **Prowlarr** et **FlareSolverr** utilisent `network_mode: service:gluetun` — ils partagent l'espace réseau du conteneur VPN.
 >
@@ -97,7 +98,9 @@ COMPOSE_PROFILES=jellyfin   # Jellyfin
 | Transcodage matériel | Plex Pass (payant) | Gratuit |
 | Demandes via Seerr | ✅ | ✅ |
 
-Tous les autres services fonctionnent de la même façon avec les deux serveurs. Ajoute `,portainer` pour installer aussi Portainer (ex : `COMPOSE_PROFILES=jellyfin,portainer`).
+Tous les autres services fonctionnent de la même façon avec les deux serveurs.
+
+> 🌐 **Accès par nom de domaine** : si tu utilises Traefik, une surcouche optionnelle permet d'accéder aux services en HTTPS (`https://seerr.mondomaine.fr`). Voir [README_TRAEFIK.md](branches/classic/README_TRAEFIK.md). Profils optionnels : `,portainer` (Portainer) et `,renamarr` (Renamarr), ex : `COMPOSE_PROFILES=jellyfin,portainer`.
 
 ---
 
@@ -141,11 +144,14 @@ Ce dépôt utilise **une seule branche** (`Project`). Le `docker-compose.yml` et
 hub_multimedia/
 ├── sources/
 │   ├── docker-compose.yml      # Compose unique (profils plex / jellyfin / portainer)
+│   ├── docker-compose.traefik.yml  # Surcouche optionnelle : accès HTTPS via Traefik
+│   ├── renamarr/config.yaml.example # Modèle de config Renamarr (optionnel)
 │   └── .env.example            # Modèle à copier en .env
 ├── branches/
 │   ├── classic/                # Installation manuelle ou via Portainer
 │   │   ├── README.md
-│   │   └── README_PORTAINER.md
+│   │   ├── README_PORTAINER.md
+│   │   └── README_TRAEFIK.md
 │   └── autodeploy/             # Installation automatisée (Debian)
 │       ├── README.md
 │       └── auto_deploy/
@@ -161,6 +167,7 @@ hub_multimedia/
 │   ├── README_PORTAINER_CONFIG.md
 │   ├── README_PROWLARR_CONFIG.md
 │   ├── README_RADARR_CONFIG.md
+│   ├── README_RENAMARR_CONFIG.md
 │   ├── README_SEERR_CONFIG.md
 │   ├── README_SONARR_CONFIG.md
 │   └── README_TAUTULLI_CONFIG.md

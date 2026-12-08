@@ -148,6 +148,7 @@ Le script affiche automatiquement les URLs avec l'IP du serveur :
 | Tautulli *(profil plex)*     | 8181  |
 | Cleanuparr    | 11011 |
 | Portainer *(profil portainer)* | 9000 |
+| Renamarr *(profil renamarr)*   | 8090 |
 
 ---
 

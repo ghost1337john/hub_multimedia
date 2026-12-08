@@ -4,7 +4,7 @@
 #  Le serveur multimédia se choisit avec la variable COMPOSE_PROFILES du .env :
 #    COMPOSE_PROFILES=plex       -> Plex + Tautulli
 #    COMPOSE_PROFILES=jellyfin   -> Jellyfin
-#  Ajouter ",portainer" pour installer aussi Portainer (ex : jellyfin,portainer).
+#  Profils optionnels à ajouter : ",portainer", ",renamarr" (ex : jellyfin,portainer).
 #  Les services sans "profiles" démarrent toujours.
 # =====================================================================
 
@@ -153,6 +153,9 @@ services:
     image: lscr.io/linuxserver/lidarr:latest
     container_name: lidarr
     restart: unless-stopped
+    # DNS dédié : évite les échecs de récupération des métadonnées (artistes/albums)
+    dns:
+      - ${LIDARR_DNS:-1.1.1.1}
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
@@ -356,6 +359,36 @@ services:
       timeout: 10s
       start_period: 60s
       retries: 3
+
+  # ---------------------------------------------------------------------
+  #  Profil "renamarr" (optionnel) : renommage des fichiers existants
+  #  ⚠️ Modifie les fichiers DIRECTEMENT sur le disque. Garder RENAMARR_DRY_RUN=true
+  #  tant que les propositions n'ont pas été vérifiées dans l'interface web.
+  #  Prérequis : créer /app/renamarr/config.yaml (modèle : sources/renamarr/config.yaml.example)
+  # ---------------------------------------------------------------------
+  renamarr:
+    image: ghcr.io/fooxytv/renamarr:latest
+    container_name: renamarr
+    profiles: ["renamarr"]
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - OMDB_API_KEY=${OMDB_API_KEY:-}
+      - DRY_RUN=${RENAMARR_DRY_RUN:-true}
+    volumes:
+      - /app/renamarr/config.yaml:/app/config.yaml:ro
+      - /app/renamarr/data:/app/data
+      - /data:/media/movies
+      - /data2:/media/tv
+      - ${RENAMARR_DUPLICATES_DIR:-/app/renamarr/duplicates}:/media/duplicates
+    ports:
+      - ${RENAMARR_PORT:-8090}:8080    # 8080 est déjà pris par qBittorrent
+    networks:
+      network_hub_multimedia:
+        ipv4_address: 172.19.0.18
+    depends_on:
+      - sonarr
+      - radarr
 
   # ---------------------------------------------------------------------
   #  Profil "portainer" (optionnel) : gestion des conteneurs en WebUI

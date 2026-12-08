@@ -129,7 +129,15 @@ CONFIG_DIRS=(
 has_profile plex      && CONFIG_DIRS+=(/app/plex/config /app/tautulli/config)
 has_profile jellyfin  && CONFIG_DIRS+=(/app/jellyfin/config /app/jellyfin/cache)
 has_profile portainer && CONFIG_DIRS+=(/app/portainer/config)
+has_profile renamarr  && CONFIG_DIRS+=(/app/renamarr/data /app/renamarr/duplicates)
 mkdir -p "${CONFIG_DIRS[@]}"
+
+# Renamarr monte un FICHIER de config : il doit exister avant le démarrage
+# (sinon Docker crée un dossier à la place)
+if has_profile renamarr && [ ! -f /app/renamarr/config.yaml ]; then
+  cp "$SOURCES_DIR/renamarr/config.yaml.example" /app/renamarr/config.yaml
+  echo "✔ /app/renamarr/config.yaml créé depuis le modèle (mode aperçu / dry_run activé)"
+fi
 
 # --- 7. Création des dossiers de données ---
 echo "📁 Création des dossiers de données..."
@@ -139,9 +147,13 @@ mkdir -p /data /data2 "$MEDIA_DIR/qbittorrent/downloads" "$MEDIA_DIR2"
 echo "🔐 Attribution des droits (PUID=$PUID / PGID=$PGID)..."
 chown -R "$PUID:$PGID" /app /data /data2
 
-# --- 9. Copie du docker-compose ---
+# --- 9. Copie du docker-compose (+ surcouche Traefik optionnelle) ---
 echo "📄 Copie du docker-compose..."
 cp "$SOURCES_DIR/docker-compose.yml" "$DEPLOY_DIR/docker-compose.yml"
+cp "$SOURCES_DIR/docker-compose.traefik.yml" "$DEPLOY_DIR/docker-compose.traefik.yml"
+if [[ "$(get_env COMPOSE_FILE)" == *traefik* ]]; then
+  echo "✔ Surcouche Traefik activée (COMPOSE_FILE)"
+fi
 
 # --- 10. Vérification du docker-compose ---
 echo "🔍 Vérification du fichier docker-compose..."
@@ -177,4 +189,5 @@ echo " - FlareSolverr  : http://$SERVER_IP:8191"
 has_profile plex      && echo " - Tautulli      : http://$SERVER_IP:8181"
 echo " - Cleanuparr    : http://$SERVER_IP:11011"
 has_profile portainer && echo " - Portainer     : http://$SERVER_IP:9000"
+has_profile renamarr  && echo " - Renamarr      : http://$SERVER_IP:$(get_env RENAMARR_PORT | grep . || echo 8090)"
 echo "-------------------------------------------"

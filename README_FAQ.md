@@ -725,7 +725,7 @@ Si les logs deviennent trop volumineux, configure la rotation dans `/etc/docker/
 - Vérifie que Prowlarr est connecté et synchronisé avec Lidarr
 - Configuration en Sonarr/Radarr : Settings → Apps - Ajoute Prowlarr comme source d'indexers
 - Pour récupérer de la musique, configure un client de téléchargement (qBittorrent) dans Lidarr
-    "max-size": "10m",
+- Si la recherche d'artistes échoue avec une erreur de connexion aux métadonnées, c'est souvent un problème DNS : Lidarr utilise le serveur défini par `LIDARR_DNS` dans le `.env` (par défaut `1.1.1.1`). Essaie une autre valeur (ex : `9.9.9.9`) puis `docker compose up -d lidarr`
 ### Les fichiers de musique ne sont pas détectés
 - Vérifie que les dossiers `/data` et `/data2` sont correctement accessibles dans Lidarr
 - Ajoute un chemin racine (Root Folder) pointant vers `/data/music` ou `/data2/music`

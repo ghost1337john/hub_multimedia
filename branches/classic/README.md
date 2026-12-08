@@ -186,7 +186,7 @@ Le hub propose deux serveurs multimédias. Tu en choisis **un seul** avec la var
 | Transcodage matériel | Plex Pass (payant) | Gratuit |
 | Port | 32400 | 8096 |
 
-Pour installer aussi Portainer, ajoute `portainer` : `COMPOSE_PROFILES=jellyfin,portainer`.
+Profils optionnels : ajoute `portainer` (Portainer) ou `renamarr` ([Renamarr](../../tuto_config/README_RENAMARR_CONFIG.md), renommage des fichiers existants), ex : `COMPOSE_PROFILES=jellyfin,portainer`.
 
 > 💡 Tous les autres services (Sonarr, Radarr, Lidarr, Bazarr, Seerr, Prowlarr, qBittorrent...) fonctionnent de la même manière avec les deux serveurs.
 
@@ -320,6 +320,8 @@ Vérifie que tous les conteneurs sont en Running
 
 ## 🌐 Accès aux services
 
+> 💡 Tu as un reverse proxy **Traefik** ? Tu peux accéder aux services en HTTPS par nom de domaine (`https://sonarr.mondomaine.fr`) : voir [README_TRAEFIK.md](README_TRAEFIK.md).
+
 | Service       | URL locale                  |
 |---------------|-----------------------------|
 | Plex *(profil plex)*         | http://ipduserveur:32400/web  |
@@ -335,6 +337,7 @@ Vérifie que tous les conteneurs sont en Running
 | Tautulli *(profil plex)*     | http://ipduserveur:8181       |
 | Cleanuparr    | http://ipduserveur:11011       |
 | Portainer *(profil portainer)* | http://ipduserveur:9000     |
+| Renamarr *(profil renamarr)*   | http://ipduserveur:8090     |
 
 > ⚠️ qBittorrent, Prowlarr et FlareSolverr passent par **Gluetun**, donc leurs ports sont exposés via le conteneur VPN.
 
