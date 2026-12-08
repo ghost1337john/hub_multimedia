@@ -1,3 +1,13 @@
+# =====================================================================
+#  Hub Multimédia — docker-compose unique
+#
+#  Le serveur multimédia se choisit avec la variable COMPOSE_PROFILES du .env :
+#    COMPOSE_PROFILES=plex       -> Plex + Tautulli
+#    COMPOSE_PROFILES=jellyfin   -> Jellyfin
+#  Ajouter ",portainer" pour installer aussi Portainer (ex : jellyfin,portainer).
+#  Les services sans "profiles" démarrent toujours.
+# =====================================================================
+
 networks:
   network_hub_multimedia:
     name: network_hub_multimedia
@@ -25,8 +35,8 @@ services:
     environment:
       - TZ=${TZ}
       - UPDATER_PERIOD=24h
-      - VPN_SERVICE_PROVIDER=protonvpn
-      - VPN_TYPE=wireguard
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-protonvpn}
+      - VPN_TYPE=${VPN_TYPE:-wireguard}
       - BLOCK_MALICIOUS=on
       - OPENVPN_USER=${OPENVPN_USER}
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
@@ -266,9 +276,13 @@ services:
       network_hub_multimedia:
         ipv4_address: 172.19.0.14
 
+  # ---------------------------------------------------------------------
+  #  Profil "plex" : Plex + Tautulli
+  # ---------------------------------------------------------------------
   tautulli:
     image: lscr.io/linuxserver/tautulli:latest
     container_name: tautulli
+    profiles: ["plex"]
     restart: unless-stopped
     environment:
       - PUID=${PUID}
@@ -291,6 +305,7 @@ services:
   plex:
     image: lscr.io/linuxserver/plex:latest
     container_name: plex
+    profiles: ["plex"]
     restart: unless-stopped
     network_mode: host
     environment:
@@ -309,9 +324,47 @@ services:
       start_period: 60s
       retries: 3
 
+  # ---------------------------------------------------------------------
+  #  Profil "jellyfin" : Jellyfin
+  # ---------------------------------------------------------------------
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    profiles: ["jellyfin"]
+    restart: unless-stopped
+    user: ${PUID}:${PGID}
+    environment:
+      - TZ=${TZ}
+      - JELLYFIN_PublishedServerUrl=${JELLYFIN_PUBLISHED_URL:-}
+    volumes:
+      - /app/jellyfin/config:/config
+      - /app/jellyfin/cache:/cache
+      - /data:/media:ro
+      - /data2:/media2:ro
+    # Accélération matérielle (Intel Quick Sync / AMD VAAPI) : décommenter
+    # devices:
+    #   - /dev/dri:/dev/dri
+    ports:
+      - 8096:8096/tcp     # Interface web
+      - 7359:7359/udp     # Découverte automatique sur le réseau local
+    networks:
+      network_hub_multimedia:
+        ipv4_address: 172.19.0.17
+    healthcheck:
+      test: curl -f http://localhost:8096/health || exit 1
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  # ---------------------------------------------------------------------
+  #  Profil "portainer" (optionnel) : gestion des conteneurs en WebUI
+  # ---------------------------------------------------------------------
+
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
+    profiles: ["portainer"]
     restart: unless-stopped
     environment:
       - TZ=${TZ}
