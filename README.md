@@ -1,4 +1,4 @@
-<img width="1264" height="842" alt="Gemini_Generated_Image_bzivrtbzivrtbziv" src="https://github.com/user-attachments/assets/7271c058-62da-450e-828a-1569d611fc0d" />
+<img width="1264" height="848" alt="Hub Multimédia" src="assets/banner.jpg" />
 ---
 
 > ⚠️ **Disclaimer — Responsabilité**
@@ -158,6 +158,8 @@ hub_multimedia/
 │           ├── autoscript_install_hub_on_debian.sh
 │           ├── save_hub.sh
 │           └── README_SAVE_HUB.md
+├── assets/
+│   └── banner.jpg              # Bannière du README
 ├── tuto_config/                # Tous les guides de configuration
 │   ├── README_BAZARR_CONFIG.md
 │   ├── README_CLEANUPARR_CONFIG.md
