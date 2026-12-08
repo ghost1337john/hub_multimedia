@@ -57,7 +57,7 @@ Vous pouvez démarrer, arrêter, redémarrer ou supprimer un container en un cli
 Dans : **Stacks** → **Add Stack**
 
 - Donnez un nom à votre stack (ex : `hub_multimedia`)  
-- Collez le contenu de votre fichier `docker_compose.yml` dans le Web editor  
+- Collez le contenu du fichier `sources/docker-compose.yml` dans le Web editor, et ajoutez la variable `COMPOSE_PROFILES` (`plex` ou `jellyfin`) dans les variables d'environnement  
 - Ajoutez vos variables d'environnement via **Add an environment file**  
 - Cliquez sur **Deploy the stack**  
 

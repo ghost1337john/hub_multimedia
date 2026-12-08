@@ -14,7 +14,7 @@ Ce guide explique comment utiliser et automatiser le script `save_hub.sh` pour s
 
 ## 📋 Ce que sauvegarde le script
 
-Le script archive les configurations des **11 containers** :
+Le script archive les configurations des containers. Les dossiers absents (ex : Plex si tu utilises Jellyfin) sont simplement ignorés :
 
 | Container     | Dossier sauvegardé               |
 |---------------|----------------------------------|
@@ -23,12 +23,15 @@ Le script archive les configurations des **11 containers** :
 | Prowlarr      | `/app/prowlarr/config`           |
 | Sonarr        | `/app/sonarr/config`             |
 | Radarr        | `/app/radarr/config`             |
+| Lidarr        | `/app/lidarr/config`             |
 | Bazarr        | `/app/bazarr/config`             |
 | Seerr         | `/app/seerr/config`              |
 | FlareSolverr  | `/app/flaresolverr/config`       |
 | Cleanuparr    | `/app/cleanuparr/config`         |
-| Tautulli      | `/app/tautulli/config`           |
-| Plex          | `/app/plex/config`               |
+| Tautulli      | `/app/tautulli/config` *(Plex)*  |
+| Plex          | `/app/plex/config` *(Plex)*      |
+| Jellyfin      | `/app/jellyfin/config` *(Jellyfin)* |
+| Portainer     | `/app/portainer/config` *(si activé)* |
 
 Il sauvegarde également le `docker-compose.yml` et le `.env` depuis `/opt/hub_multimedia/`.
 
@@ -37,7 +40,7 @@ Il sauvegarde également le `docker-compose.yml` et le `.env` depuis `/opt/hub_m
 ## 🚀 Utilisation manuelle
 
 ```bash
-sudo bash /chemin/vers/auto_deploy/save_hub.sh
+sudo bash /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh
 ```
 
 Le script va :
@@ -62,15 +65,15 @@ Exemples de planification :
 
 **Tous les jours à 3h du matin :**
 ```
-0 3 * * * /chemin/vers/auto_deploy/save_hub.sh >> /var/log/save_hub.log 2>&1
+0 3 * * * /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh >> /var/log/save_hub.log 2>&1
 ```
 
 **Tous les dimanches à 4h du matin :**
 ```
-0 4 * * 0 /chemin/vers/auto_deploy/save_hub.sh >> /var/log/save_hub.log 2>&1
+0 4 * * 0 /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh >> /var/log/save_hub.log 2>&1
 ```
 
-> 💡 Remplace `/chemin/vers/` par le chemin réel du dépôt sur ton serveur (ex : `/home/plex/hub_multimedia/`).
+> 💡 Remplace `/chemin/vers/` par le chemin réel du dépôt sur ton serveur (ex : `/home/user/`).
 
 ---
 
