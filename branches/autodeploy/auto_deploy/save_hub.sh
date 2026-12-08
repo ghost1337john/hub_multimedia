@@ -9,23 +9,30 @@ ARCHIVE="$BACKUP_DIR/backup_$DATE.tar.gz"
 MAX_BACKUPS=5
 
 # Dossiers de configuration des containers à sauvegarder
+# (les dossiers absents, ex. Plex si tu utilises Jellyfin, sont simplement ignorés)
 CONFIG_FOLDERS=(
     "$CONFIG_DIR/gluetun/config"
     "$CONFIG_DIR/qbittorrent/config"
     "$CONFIG_DIR/prowlarr/config"
     "$CONFIG_DIR/sonarr/config"
     "$CONFIG_DIR/radarr/config"
+    "$CONFIG_DIR/lidarr/config"
     "$CONFIG_DIR/bazarr/config"
     "$CONFIG_DIR/seerr/config"
     "$CONFIG_DIR/flaresolverr/config"
     "$CONFIG_DIR/cleanuparr/config"
     "$CONFIG_DIR/tautulli/config"
     "$CONFIG_DIR/plex/config"
+    "$CONFIG_DIR/jellyfin/config"
+    "$CONFIG_DIR/portainer/config"
+    "$CONFIG_DIR/renamarr/data"
+    "$CONFIG_DIR/renamarr/config.yaml"
 )
 
 # Fichiers de déploiement à sauvegarder
 DEPLOY_FILES=(
     "$DEPLOY_DIR/docker-compose.yml"
+    "$DEPLOY_DIR/docker-compose.traefik.yml"
     "$DEPLOY_DIR/.env"
 )
 
@@ -59,8 +66,9 @@ if [ ${#EXISTING_FOLDERS[@]} -eq 0 ]; then
 fi
 
 # --- Arrêt propre des conteneurs ---
+# (lancé depuis $DEPLOY_DIR pour que le .env soit lu : COMPOSE_PROFILES, COMPOSE_FILE)
 echo "🛑 Arrêt des conteneurs Docker..."
-docker compose -f "$DEPLOY_DIR/docker-compose.yml" down
+(cd "$DEPLOY_DIR" && docker compose down)
 
 # --- Création de l'archive ---
 echo "🗜️ Compression des configurations..."
@@ -68,7 +76,7 @@ tar -czf "$ARCHIVE" "${EXISTING_FOLDERS[@]}"
 
 # --- Redémarrage des conteneurs ---
 echo "🚀 Redémarrage des conteneurs..."
-docker compose -f "$DEPLOY_DIR/docker-compose.yml" up -d
+(cd "$DEPLOY_DIR" && docker compose up -d)
 
 # --- Rotation des anciennes sauvegardes ---
 echo "🧹 Nettoyage des anciennes sauvegardes (conservation des $MAX_BACKUPS dernières)..."

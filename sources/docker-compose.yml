@@ -1,3 +1,13 @@
+# =====================================================================
+#  Hub Multimédia — docker-compose unique
+#
+#  Le serveur multimédia se choisit avec la variable COMPOSE_PROFILES du .env :
+#    COMPOSE_PROFILES=plex       -> Plex + Tautulli
+#    COMPOSE_PROFILES=jellyfin   -> Jellyfin
+#  Profils optionnels à ajouter : ",portainer", ",renamarr" (ex : jellyfin,portainer).
+#  Les services sans "profiles" démarrent toujours.
+# =====================================================================
+
 networks:
   network_hub_multimedia:
     name: network_hub_multimedia
@@ -17,15 +27,16 @@ services:
       network_hub_multimedia:
         ipv4_address: 172.19.0.3
     ports:
-      - 8080:8080/tcp # qbittorrent
-      - 6881:6881 # qbittorrent torrent port
-      - 9696:9696 # prowlarr
-      - 8191:8191 # flaresolverr
+      - 8080:8080/tcp     # qBittorrent (WebUI)
+      - 6881:6881/tcp     # qBittorrent (port torrent TCP)
+      - 6881:6881/udp     # qBittorrent (port torrent UDP)
+      - 9696:9696/tcp     # Prowlarr
+      - 8191:8191/tcp     # FlareSolverr
     environment:
-      - TZ=Europe/Paris
+      - TZ=${TZ}
       - UPDATER_PERIOD=24h
-      - VPN_SERVICE_PROVIDER=protonvpn
-      - VPN_TYPE=wireguard
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-protonvpn}
+      - VPN_TYPE=${VPN_TYPE:-wireguard}
       - BLOCK_MALICIOUS=on
       - OPENVPN_USER=${OPENVPN_USER}
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
@@ -47,8 +58,8 @@ services:
         condition: service_healthy
         restart: true
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TZ}
       - WEBUI_PORT=8080
     volumes:
@@ -57,11 +68,11 @@ services:
     network_mode: service:gluetun
     restart: unless-stopped
     healthcheck:
-      test: ping -c 1 www.google.com || exit 1
-      interval: 60s
-      retries: 3
-      start_period: 20s
+      test: curl -fsS http://localhost:8080 || exit 1
+      interval: 30s
       timeout: 10s
+      start_period: 20s
+      retries: 5
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
@@ -142,6 +153,9 @@ services:
     image: lscr.io/linuxserver/lidarr:latest
     container_name: lidarr
     restart: unless-stopped
+    # DNS dédié : évite les échecs de récupération des métadonnées (artistes/albums)
+    dns:
+      - ${LIDARR_DNS:-1.1.1.1}
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
@@ -229,6 +243,12 @@ services:
         restart: true
     network_mode: service:gluetun
     restart: unless-stopped
+    healthcheck:
+      test: curl -fsS http://localhost:8191/health || exit 1
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 5
 
   cleanuparr:
     image: ghcr.io/cleanuparr/cleanuparr:latest
@@ -242,15 +262,15 @@ services:
       - "11011:11011"
     volumes:
       - /app/cleanuparr/config:/config
-      # Mount your downloads directory if needed
       - ${MEDIA_DIR}/qbittorrent/downloads:/downloads
+      - ${MEDIA_DIR2}:/orphaned    # Dossier où Cleanuparr déplace les fichiers orphelins
     environment:
       - PORT=11011
-      - PUID=1000
-      - GUID=1000
-      - TZ=Europe/Paris
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://192.168.1.2:11011/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:11011/health"]
       interval: 30s        # Check every 30 seconds
       timeout: 10s         # Allow up to 10 seconds for response
       start_period: 30s    # Wait 30 seconds before first check
@@ -259,9 +279,13 @@ services:
       network_hub_multimedia:
         ipv4_address: 172.19.0.14
 
+  # ---------------------------------------------------------------------
+  #  Profil "plex" : Plex + Tautulli
+  # ---------------------------------------------------------------------
   tautulli:
     image: lscr.io/linuxserver/tautulli:latest
     container_name: tautulli
+    profiles: ["plex"]
     restart: unless-stopped
     environment:
       - PUID=${PUID}
@@ -284,6 +308,7 @@ services:
   plex:
     image: lscr.io/linuxserver/plex:latest
     container_name: plex
+    profiles: ["plex"]
     restart: unless-stopped
     network_mode: host
     environment:
@@ -302,3 +327,91 @@ services:
       start_period: 60s
       retries: 3
 
+  # ---------------------------------------------------------------------
+  #  Profil "jellyfin" : Jellyfin
+  # ---------------------------------------------------------------------
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    profiles: ["jellyfin"]
+    restart: unless-stopped
+    user: ${PUID}:${PGID}
+    environment:
+      - TZ=${TZ}
+      - JELLYFIN_PublishedServerUrl=${JELLYFIN_PUBLISHED_URL:-}
+    volumes:
+      - /app/jellyfin/config:/config
+      - /app/jellyfin/cache:/cache
+      - /data:/media:ro
+      - /data2:/media2:ro
+    # Accélération matérielle (Intel Quick Sync / AMD VAAPI) : décommenter
+    # devices:
+    #   - /dev/dri:/dev/dri
+    ports:
+      - 8096:8096/tcp     # Interface web
+      - 7359:7359/udp     # Découverte automatique sur le réseau local
+    networks:
+      network_hub_multimedia:
+        ipv4_address: 172.19.0.17
+    healthcheck:
+      test: curl -f http://localhost:8096/health || exit 1
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+  # ---------------------------------------------------------------------
+  #  Profil "renamarr" (optionnel) : renommage des fichiers existants
+  #  ⚠️ Modifie les fichiers DIRECTEMENT sur le disque. Garder RENAMARR_DRY_RUN=true
+  #  tant que les propositions n'ont pas été vérifiées dans l'interface web.
+  #  Prérequis : créer /app/renamarr/config.yaml (modèle : sources/renamarr/config.yaml.example)
+  # ---------------------------------------------------------------------
+  renamarr:
+    image: ghcr.io/fooxytv/renamarr:latest
+    container_name: renamarr
+    profiles: ["renamarr"]
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - OMDB_API_KEY=${OMDB_API_KEY:-}
+      - DRY_RUN=${RENAMARR_DRY_RUN:-true}
+    volumes:
+      - /app/renamarr/config.yaml:/app/config.yaml:ro
+      - /app/renamarr/data:/app/data
+      - /data:/media/movies
+      - /data2:/media/tv
+      - ${RENAMARR_DUPLICATES_DIR:-/app/renamarr/duplicates}:/media/duplicates
+    ports:
+      - ${RENAMARR_PORT:-8090}:8080    # 8080 est déjà pris par qBittorrent
+    networks:
+      network_hub_multimedia:
+        ipv4_address: 172.19.0.18
+    depends_on:
+      - sonarr
+      - radarr
+
+  # ---------------------------------------------------------------------
+  #  Profil "portainer" (optionnel) : gestion des conteneurs en WebUI
+  # ---------------------------------------------------------------------
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    profiles: ["portainer"]
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /app/portainer/config:/data
+    ports:
+      - 9000:9000
+    networks:
+      network_hub_multimedia:
+        ipv4_address: 172.19.0.16
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:9000/api/system/status || exit 1
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3

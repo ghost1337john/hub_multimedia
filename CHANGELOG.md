@@ -1,11 +1,28 @@
-#
+# 🗂️ Historique des versions
+
+### **v1.6.0 — 2026‑12‑08**
+- **Choix du serveur multimédia : Plex ou Jellyfin**, via la variable `COMPOSE_PROFILES` du `.env` (profils Compose `plex`, `jellyfin`, `portainer`)
+- Ajout du service **Jellyfin** (port 8096, découverte 7359/udp, médias en lecture seule, exécution sous PUID/PGID)
+- Fusion des docker-compose `classic` et `autodeploy` en un **compose unique** : `sources/docker-compose.yml`
+- Les fichiers `.env` sont remplacés par un modèle commenté `sources/.env.example` ; le `.env` réel est ignoré par git
+- Portainer devient un profil optionnel, désactivé par défaut
+- `VPN_SERVICE_PROVIDER` et `VPN_TYPE` configurables depuis le `.env`
+- Corrections du compose : port 6881/udp, `TZ`/`PUID`/`PGID` lus depuis le `.env` partout, `GUID` → `PGID` pour Cleanuparr, healthchecks qBittorrent/FlareSolverr/Cleanuparr fiabilisés, volume `MEDIA_DIR2` (fichiers orphelins) pour Cleanuparr
+- Script autodeploy : vérification du `.env`, choix interactif Plex/Jellyfin, dossiers créés selon le profil, ajout de Lidarr, droits selon PUID/PGID
+- `save_hub.sh` : sauvegarde de Lidarr, Jellyfin et Portainer
+- Ajout de `.gitattributes` (fins de ligne LF pour les scripts et fichiers de config)
+- **Surcouche Traefik optionnelle** `sources/docker-compose.traefik.yml` : accès HTTPS par nom de domaine, middlewares configurables depuis le `.env`, guide [README_TRAEFIK.md](branches/classic/README_TRAEFIK.md)
+- **Renamarr** en profil optionnel `renamarr` (renommage des fichiers existants via OMDb/TVMaze, avec validation dans l'interface web) : mode aperçu activé par défaut, modèle `sources/renamarr/config.yaml.example`, tutoriel [Renamarr](tuto_config/README_RENAMARR_CONFIG.md)
+- Lidarr : DNS dédié configurable (`LIDARR_DNS`, `1.1.1.1` par défaut) pour fiabiliser la récupération des métadonnées
+- `save_hub.sh` respecte désormais les profils et la surcouche Traefik lors de l'arrêt/redémarrage
+- Documentation : nouveau tutoriel [Jellyfin](tuto_config/README_JELLYFIN_CONFIG.md), guide Seerr adapté aux deux serveurs, section Jellyfin et suppression des doublons dans la FAQ, README mis à jour
+
 ### **v1.5.7 — 2026‑04‑04**
 - Suppression du service Portainer du `docker_compose.yml` de classic (évite l’auto-gestion, cohérence avec la doc)
 - Ajout d’un guide séparé [README_PORTAINER.md](branches/classic/README_PORTAINER.md) pour installer Portainer si besoin
 - Ajout d’une section détaillée sur l’installation de Debian dans le README classic (pré-requis)
 - Mise à jour de la table des matières et harmonisation sudo/commandes dans tous les exemples
 - Clarification dans la doc sur l’usage de Portainer comme méthode alternative
-# 🗂️ Historique des versions
 
 ### **v1.5.6 — 2026‑04‑04**
 - Consolidation de l'historique des versions dans un **seul** fichier `CHANGELOG.md` à la racine (`Project`)

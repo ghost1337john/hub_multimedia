@@ -18,6 +18,7 @@
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Compose-v2+-2496ED?logo=docker&logoColor=white)
 ![Plex](https://img.shields.io/badge/Plex-Media%20Server-E5A00D?logo=plex&logoColor=white)
+![Jellyfin](https://img.shields.io/badge/Jellyfin-Media%20Server-00A4DC?logo=jellyfin&logoColor=white)
 ![ProtonVPN](https://img.shields.io/badge/VPN-ProtonVPN-6D4AFF?logo=protonvpn&logoColor=white)
 ![Usage](https://img.shields.io/badge/Usage-Personnel%20uniquement-green)
 
@@ -30,6 +31,7 @@ Il ne vise en aucun cas à encourager, faciliter ou contourner des mécanismes d
 
 - [🧩 Présentation](#-présentation)
 - [⚙️ Services inclus](#-services-inclus)
+- [🎬 Plex ou Jellyfin ?](#-plex-ou-jellyfin-)
 - [🔗 Flux de fonctionnement detaille](#-flux-de-fonctionnement-detaille)
 - [🛠️ Prérequis](#-prérequis)
 - [🚀 Installation rapide](#-installation-rapide)
@@ -44,6 +46,7 @@ Il ne vise en aucun cas à encourager, faciliter ou contourner des mécanismes d
 
 Ce hub multimédia propose un **écosystème complet, automatisé et sécurisé**, basé sur Docker (ou Portainer).
 Il permet de gérer l'organisation, la récupération, les sous‑titres, les demandes utilisateurs et la sécurité réseau via VPN.
+Le serveur multimédia est **au choix : Plex ou Jellyfin**.
 
 **L'objectif :** offrir une infrastructure moderne, sécurisée, propre et centralisée pour vos bibliothèques multimédias personnelles.
 
@@ -61,11 +64,13 @@ Il permet de gérer l'organisation, la récupération, les sous‑titres, les de
 | 6 | 🎵 **Lidarr** | Automatisation de la musique | 8686 |
 | 7 | 💬 **Bazarr** | Sous‑titres automatiques | 6767 |
 | 8 | ⭐ **Seerr** | Interface de demandes utilisateurs | 5055 |
-| 9 | 📺 **Plex** | Serveur multimédia (streaming) | 32400 |
-| 10 | 📊 **Tautulli** | Surveillance et statistiques Plex | 8181 |
-| 11 | 🛡️ **FlareSolverr** | Contournement Cloudflare pour Prowlarr | 8191 |
-| 12 | 🐳 **Portainer** | Gestion des containers en WebUI | 9000 |
-| 13 | 🧹 **Cleanuparr** | Nettoyage automatisé des téléchargements | 11011 |
+| 9 | 📺 **Plex** *(profil `plex`)* | Serveur multimédia (streaming) | 32400 |
+| 10 | 📊 **Tautulli** *(profil `plex`)* | Surveillance et statistiques Plex | 8181 |
+| 11 | 🪼 **Jellyfin** *(profil `jellyfin`)* | Serveur multimédia libre (streaming) | 8096 |
+| 12 | 🛡️ **FlareSolverr** | Contournement Cloudflare pour Prowlarr | 8191 |
+| 13 | 🐳 **Portainer** *(profil `portainer`, optionnel)* | Gestion des containers en WebUI | 9000 |
+| 14 | 🧹 **Cleanuparr** | Nettoyage automatisé des téléchargements | 11011 |
+| 15 | 🏷️ **Renamarr** *(profil `renamarr`, optionnel)* | Renommage des fichiers existants (avec validation) | 8090 |
 
 > 🔒 **qBittorrent**, **Prowlarr** et **FlareSolverr** utilisent `network_mode: service:gluetun` — ils partagent l'espace réseau du conteneur VPN.
 >
@@ -74,6 +79,28 @@ Il permet de gérer l'organisation, la récupération, les sous‑titres, les de
 > - **Kill switch automatique** : si le VPN tombe, ces services perdent toute connectivité — aucune fuite d'IP possible.
 > - **Communication locale simplifiée** : les services qui partagent le même namespace réseau communiquent entre eux via `localhost` (ex : Prowlarr → FlareSolverr sur `localhost:8191`).
 > - **Ports exposés via Gluetun** : comme ces services n'ont pas leur propre pile réseau, leurs ports sont déclarés sur le conteneur Gluetun — c'est le fonctionnement attendu et recommandé.
+
+---
+
+## 🎬 Plex ou Jellyfin ?
+
+Le serveur multimédia se choisit avec **une seule variable** du fichier `.env` :
+
+```env
+COMPOSE_PROFILES=plex       # Plex + Tautulli
+COMPOSE_PROFILES=jellyfin   # Jellyfin
+```
+
+| | 📺 Plex | 🪼 Jellyfin |
+|---|---|---|
+| Licence | Propriétaire, compte Plex obligatoire | Libre et gratuit, sans compte en ligne |
+| Statistiques | Tautulli inclus | Tableau de bord intégré |
+| Transcodage matériel | Plex Pass (payant) | Gratuit |
+| Demandes via Seerr | ✅ | ✅ |
+
+Tous les autres services fonctionnent de la même façon avec les deux serveurs.
+
+> 🌐 **Accès par nom de domaine** : si tu utilises Traefik, une surcouche optionnelle permet d'accéder aux services en HTTPS (`https://seerr.mondomaine.fr`). Voir [README_TRAEFIK.md](branches/classic/README_TRAEFIK.md). Profils optionnels : `,portainer` (Portainer) et `,renamarr` (Renamarr), ex : `COMPOSE_PROFILES=jellyfin,portainer`.
 
 ---
 
@@ -88,8 +115,8 @@ Il permet de gérer l'organisation, la récupération, les sous‑titres, les de
 7. Lorsque le telechargement est termine, Sonarr, Radarr et Lidarr importent, renomment et deplacent les fichiers vers les bons dossiers medias.
 8. Bazarr s'appuie sur Sonarr et Radarr pour identifier les medias et gerer les sous-titres manquants via ses propres indexers.
 9. Cleanuparr nettoie ensuite les elements termines dans qBittorrent et supprime les traces de telechargement selon ta configuration.
-10. Plex scanne les fichiers finaux et met a jour la bibliotheque.
-11. Tautulli genere ensuite des statistiques sur l'utilisation de Plex par les utilisateurs.
+10. Plex ou Jellyfin scanne les fichiers finaux et met a jour la bibliotheque.
+11. Avec Plex, Tautulli genere ensuite des statistiques sur l'utilisation par les utilisateurs.
 
 ---
 ---
@@ -103,7 +130,7 @@ Consulte directement la documentation du dossier cible depuis la section [Instal
 ---
 ## 🚀 Installation rapide
 
-Ce dépôt utilise maintenant **une seule branche** (`Project`) avec des variantes classées par dossiers.
+Ce dépôt utilise **une seule branche** (`Project`). Le `docker-compose.yml` et le modèle `.env.example` sont communs à toutes les méthodes d'installation, dans le dossier [`sources/`](sources/).
 
 
 👉 Pour installer le hub, consulte directement le `README.md` du dossier correspondant à ton besoin :
@@ -115,22 +142,32 @@ Ce dépôt utilise maintenant **une seule branche** (`Project`) avec des variant
 
 ```
 hub_multimedia/
+├── sources/
+│   ├── docker-compose.yml      # Compose unique (profils plex / jellyfin / portainer)
+│   ├── docker-compose.traefik.yml  # Surcouche optionnelle : accès HTTPS via Traefik
+│   ├── renamarr/config.yaml.example # Modèle de config Renamarr (optionnel)
+│   └── .env.example            # Modèle à copier en .env
 ├── branches/
-│   ├── classic/
-│   │   ├── sources/
-│   │   └── french_docs/
-│   ├── autodeploy/
-│   │   ├── auto_deploy/
-│   │   ├── sources/
-│   │   └── french_docs/
+│   ├── classic/                # Installation manuelle ou via Portainer
+│   │   ├── README.md
+│   │   ├── README_PORTAINER.md
+│   │   └── README_TRAEFIK.md
+│   └── autodeploy/             # Installation automatisée (Debian)
+│       ├── README.md
+│       └── auto_deploy/
+│           ├── autoscript_install_hub_on_debian.sh
+│           ├── save_hub.sh
+│           └── README_SAVE_HUB.md
 ├── tuto_config/                # Tous les guides de configuration
 │   ├── README_BAZARR_CONFIG.md
 │   ├── README_CLEANUPARR_CONFIG.md
+│   ├── README_JELLYFIN_CONFIG.md
 │   ├── README_LIDARR_CONFIG.md
 │   ├── README_PLEX_CONFIG.md
 │   ├── README_PORTAINER_CONFIG.md
 │   ├── README_PROWLARR_CONFIG.md
 │   ├── README_RADARR_CONFIG.md
+│   ├── README_RENAMARR_CONFIG.md
 │   ├── README_SEERR_CONFIG.md
 │   ├── README_SONARR_CONFIG.md
 │   └── README_TAUTULLI_CONFIG.md

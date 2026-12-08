@@ -2,321 +2,57 @@
 
 ---
 
+## 📋 Sommaire
 
-
-- [🚀 Diagnostic rapide](#-diagnostic-rapide)
-
----
-
-## 🚀 Diagnostic rapide
-
-Avant de chercher un problème spécifique, lance ces commandes pour avoir une vue d'ensemble :
-
-### Vérifier l'état de tous les containers
-
-docker exec sonarr ping -c 2 172.19.0.5
-```
-df -h /data /data2 /app
-```
-
----
-
-## 🔐 VPN / Gluetun
 - [🚀 Diagnostic rapide](#-diagnostic-rapide)
 - [🔐 VPN / Gluetun](#-vpn--gluetun)
+- [📺 Plex](#-plex)
+- [🪼 Jellyfin](#-jellyfin)
 - [🧲 qBittorrent](#-qbittorrent)
 - [🧭 Prowlarr / Indexers](#-prowlarr--indexers)
 - [🌐 FlareSolverr](#-flaresolverr)
-- [📺 Plex](#-plex)
 - [📺 Sonarr / Séries TV](#-sonarr--séries-tv)
 - [🎬 Radarr / Films](#-radarr--films)
 - [💬 Bazarr / Sous-titres](#-bazarr--sous-titres)
-- [🎵 Lidarr / Musique](#-lidarr--musique)
 - [🎬 Seerr / Demandes](#-seerr--demandes)
 - [🧹 Cleanuparr](#-cleanuparr)
 - [📊 Tautulli](#-tautulli)
 - [🐳 Portainer](#-portainer)
 - [🐳 Docker général](#-docker-général)
+- [🎵 Lidarr / Musique](#-lidarr--musique)
 - [📁 Permissions](#-permissions)
 - [🌐 Réseau](#-réseau)
 - [💾 Sauvegarde & Restauration](#-sauvegarde--restauration)
 - [🔄 Mise à jour du Hub](#-mise-à-jour-du-hub)
 - [📝 Logs & Debugging avancé](#-logs--debugging-avancé)
 
-
-## 🔐 VPN / Gluetun
-
-### Le VPN ne se connecte pas
-- Vérifie que ta clé WireGuard est correcte dans le `.env`
-- Vérifie que ton compte ProtonVPN supporte le port forwarding (plan payant requis)
-- Consulte les logs : `docker logs gluetun`
-- Vérifie que le device `/dev/net/tun` existe sur ton serveur :
-  ```bash
-  ls -la /dev/net/tun
-  ```
-  Si absent, charge le module kernel :
-  ```bash
-  sudo modprobe tun
-  ```
-- Vérifie que le type VPN dans le `.env` correspond à tes identifiants (`VPN_TYPE=wireguard` ou `VPN_TYPE=openvpn`)
-
-### qBittorrent / Prowlarr / FlareSolverr sont inaccessibles
-Ces services passent par Gluetun (`network_mode: service:gluetun`). Si le VPN est down, ils sont inaccessibles.
-- Vérifie l'état de Gluetun : `docker ps | grep gluetun`
-- Redémarre le VPN : `docker restart gluetun`
-- Vérifie que Gluetun est `healthy` avant de redémarrer les services dépendants :
-  ```bash
-  docker inspect gluetun --format='{{.State.Health.Status}}'
-  ```
-- Si Gluetun est healthy mais les services sont toujours inaccessibles, redémarre-les :
-  ```bash
-  docker restart qbittorrent prowlarr flaresolverr
-  ```
-
-### Le port forwarding ne fonctionne pas
-- Vérifie que tu as ajouté `+pmp` à la fin de ton `OPENVPN_USER` dans le `.env`
-- Vérifie que `VPN_PORT_FORWARDING=on` est bien dans le docker-compose
-- Vérifie que `PORT_FORWARD_ONLY=on` est configuré si tu veux forcer les serveurs avec port forwarding
-- Consulte le port attribué :
-  ```bash
-  docker logs gluetun 2>&1 | grep "port forwarded"
-  ```
-- Vérifie que le port est bien appliqué à qBittorrent :
-  ```bash
-  docker exec gluetun wget -qO- http://127.0.0.1:8080/api/v2/app/preferences 2>/dev/null | grep listen_port
-  ```
-
-### Vérifier que Gluetun est bien connecté au VPN
-
-Pour confirmer que Gluetun a bien établi la connexion VPN, plusieurs méthodes :
-
-**1. Consulter les logs de Gluetun :**
-```bash
-docker logs gluetun
-```
-Cherche les lignes indiquant une connexion réussie :
-```
-INFO [vpn] connected to ...
-INFO [port forwarding] port forwarded is ...
-```
-Si tu vois des erreurs `AUTH` ou `TLS`, vérifie tes identifiants dans le `.env`.
-
-**2. Vérifier l'IP publique utilisée par le VPN :**
-```bash
-docker exec gluetun wget -qO- https://ipinfo.io
-```
-L'IP affichée doit être différente de ton IP réelle et correspondre au pays configuré dans `SERVER_COUNTRIES`.
-
-**3. Vérifier l'état via l'API intégrée de Gluetun (port 8000) :**
-```bash
-curl http://localhost:8000/v1/openvpn/status
-```
-Réponse attendue : `{"status":"running"}`
-
-**4. Vérifier qu'il n'y a pas de fuite DNS :**
-```bash
-docker exec gluetun cat /etc/resolv.conf
-```
-Le DNS doit pointer vers un serveur VPN, pas vers ton DNS local.
-
-### Le VPN se déconnecte régulièrement
-- Vérifie les logs pour des erreurs de keepalive :
-  ```bash
-  docker logs gluetun 2>&1 | grep -i "keepalive\|timeout\|disconnect"
-  ```
-- Essaie de changer de pays VPN dans le `.env` (`SERVER_COUNTRIES`)
-- Vérifie que la variable `UPDATER_PERIOD=24h` est bien configurée pour mettre à jour les serveurs automatiquement
-- Si tu utilises WireGuard, régénère ta clé privée depuis le portail ProtonVPN
-
-> 💡 Si la connexion VPN est down, tous les services qui passent par Gluetun (qBittorrent, Prowlarr, FlareSolverr) seront inaccessibles.
-
----
-
-## 📺 Plex
-
-### Plex n'est pas trouvé sur le réseau local
-- Plex utilise `network_mode: host`, il doit être accessible directement via l'IP du serveur sur le port 32400
-- Vérifie que le port 32400 n'est pas bloqué par un firewall :
-  ```bash
-  sudo ufw status
-  sudo ufw allow 32400/tcp
-  ```
-- Vérifie les logs : `docker logs plex`
-- Vérifie que Plex écoute bien :
-  ```bash
-  curl -s http://localhost:32400/identity
-  ```
-
-### Plex ne voit pas mes fichiers
-- Vérifie que les volumes `/data` et `/data2` sont correctement montés dans le fstab :
-  ```bash
-  mount | grep -E "/data|/data2"
-  ```
-- Vérifie les permissions : `ls -la /data/` (doit appartenir à 1000:1000)
-- Dans Plex, ajoute les bibliothèques en pointant vers `/movies` ou `/series` (les chemins internes au container)
-- Si tu viens d'ajouter des fichiers, lance un scan manuel : Plex → Bibliothèques → `...` → Scanner les fichiers
-
-### Le claim token a expiré
-- Récupère un nouveau token sur https://plex.tv/claim (valide 4 minutes)
-- Ajoute-le dans le docker-compose : `PLEX_CLAIM=claim-xxxxx`
-- Redéploie : `docker compose up -d plex`
-
-### Le transcodage est lent ou en erreur
-- Vérifie que le dossier `/transcode` a suffisamment d'espace disque
-- Vérifie les paramètres de transcodage : Settings → Transcoder
-- Pour le transcodage matériel (GPU), vérifie que le device est monté dans le docker-compose :
-  ```yaml
-  devices:
-    - /dev/dri:/dev/dri
-  ```
-- Vérifie les capacités GPU :
-  ```bash
-  ls -la /dev/dri/
-  ```
-
-### Plex est inaccessible depuis l'extérieur (accès distant)
-- Vérifie que l'accès distant est activé dans Settings → Remote Access
-- Vérifie que le port 32400 est ouvert sur ton routeur (redirection de port/NAT)
-- Si tu es derrière un CGNAT, l'accès distant direct ne fonctionnera pas (utilise un reverse proxy ou un tunnel)
-
-### La base de données Plex est corrompue
-- Symptômes : Plex plante au démarrage, bibliothèques vides malgré fichiers présents
-- Arrête Plex : `docker stop plex`
-- Sauvegarde la base de données (chemin sur l'hôte, via le montage de volume `/app/plex/config:/config`) :
-  ```bash
-  DB_PATH="/app/plex/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases"
-  cp "${DB_PATH}/com.plexapp.plugins.library.db" "${DB_PATH}/com.plexapp.plugins.library.db.backup"
-  ```
-- Vérifie l'intégrité de la base avec `sqlite3` (à installer sur l'hôte si absent : `sudo apt install sqlite3`) :
-  ```bash
-  sqlite3 "${DB_PATH}/com.plexapp.plugins.library.db" "PRAGMA integrity_check"
-  ```
-- Si la vérification renvoie des erreurs, tente une réparation :
-  ```bash
-  sqlite3 "${DB_PATH}/com.plexapp.plugins.library.db" ".clone ${DB_PATH}/com.plexapp.plugins.library-repaired.db"
-  mv "${DB_PATH}/com.plexapp.plugins.library.db" "${DB_PATH}/com.plexapp.plugins.library-corrupt.db"
-  mv "${DB_PATH}/com.plexapp.plugins.library-repaired.db" "${DB_PATH}/com.plexapp.plugins.library.db"
-  ```
-- Redémarre Plex : `docker start plex`
-- Si la réparation échoue, restaure la sauvegarde : `cp "${DB_PATH}/com.plexapp.plugins.library.db.backup" "${DB_PATH}/com.plexapp.plugins.library.db"`
-
----
-
-## 🧲 qBittorrent
-
-### Le mot de passe par défaut ne fonctionne pas
-Au premier lancement, qBittorrent génère un mot de passe aléatoire.
-- Consulte les logs : `docker logs qbittorrent`
-- Cherche la ligne contenant `temporary password`
-- Une fois connecté, change le mot de passe dans : Tools → Options → Web UI
-
-### Les téléchargements sont lents
-- Vérifie que le port forwarding VPN est actif :
-  ```bash
-  docker logs gluetun 2>&1 | grep "port forwarded"
-  ```
-- Vérifie que le port est bien configuré dans qBittorrent : Tools → Options → Connection → Listening Port
-- Vérifie les paramètres de connexion dans qBittorrent WebUI (limites de vitesse)
-- Vérifie le nombre de connexions max : Tools → Options → Connection (augmente si nécessaire)
-
-### Les téléchargements sont en « stalled » (bloqués)
-- Vérifie que le VPN est connecté et que le port forwarding fonctionne
-- Vérifie que les trackers répondent : clic droit sur le torrent → Trackers
-- Vérifie que l'espace disque est suffisant :
-  ```bash
-  df -h /data/downloads
-  ```
-- Redémarre qBittorrent : `docker restart qbittorrent`
-
-### Les fichiers ne sont pas déplacés vers Sonarr/Radarr
-- Vérifie que le chemin de téléchargement dans qBittorrent (`/downloads`) correspond à ce qui est monté dans Sonarr/Radarr
-- Vérifie les catégories dans qBittorrent : les torrents envoyés par Sonarr doivent avoir la catégorie `tv`, ceux de Radarr `movies`
-- Vérifie les permissions sur le dossier de téléchargement :
-  ```bash
-  ls -la ${MEDIA_DIR}/qbittorrent/downloads/
-  ```
-
-### L'interface WebUI n'est pas accessible
-- L'interface passe par Gluetun (port 8080). Vérifie d'abord que Gluetun est healthy
-- Vérifie les logs :
-  ```bash
-  docker logs qbittorrent --tail 20
-  ```
-- Vérifie que le port est bien mappé dans le service `gluetun` du docker-compose (`8080:8080/tcp`)
-
----
-
-## 🧭 Prowlarr / Indexers
-
-### Les indexers échouent avec des erreurs Cloudflare
-- Vérifie que FlareSolverr est démarré : `docker ps | grep flaresolverr`
-- Dans Prowlarr, configure FlareSolverr comme proxy :
-  1. Settings → Indexers → Add → FlareSolverr
-  2. Host : `http://localhost:8191` (car Prowlarr et FlareSolverr partagent le réseau de Gluetun)
-  3. Ajoute un tag (ex : `flaresolverr`)
-  4. Sur chaque indexer Cloudflare, ajoute ce tag
-
-### Prowlarr ne synchronise pas avec Sonarr/Radarr
-- Vérifie les clés API dans Prowlarr (Settings → Apps)
-- Les adresses doivent utiliser les IPs du réseau Docker :
-  - Sonarr : `http://172.19.0.6:8989`
-  - Radarr : `http://172.19.0.5:7878`
-- Récupère la clé API de Sonarr/Radarr : Settings → General → API Key
-- Teste la connexion avec le bouton « Test » dans Prowlarr
-
-### Les indexers renvoient des erreurs 401/403
-- Vérifie que tes identifiants ou clés API d'indexer sont toujours valides
-- Certains indexers limitent le nombre de requêtes (rate limiting) — attends quelques minutes
-- Vérifie que l'indexer est toujours en ligne via un navigateur
-
-### Prowlarr ne démarre pas ou est en boucle de redémarrage
-- Prowlarr dépend de Gluetun (`network_mode: service:gluetun`). Vérifie d'abord que Gluetun est healthy
-- Vérifie les logs :
-  ```bash
-  docker logs prowlarr --tail 30
-  ```
-- Si la base de données est corrompue, supprime-la et redémarre :
-  ```bash
-  docker stop prowlarr
-  rm /app/prowlarr/config/prowlarr.db-journal
-  docker start prowlarr
-  ```
-
----
-
-## 🌐 FlareSolverr
-
-### FlareSolverr ne démarre pas
-- FlareSolverr dépend de Gluetun. Vérifie que Gluetun est healthy :
-  ```bash
-  docker inspect gluetun --format='{{.State.Health.Status}}'
-  ```
-- Vérifie les logs :
-  ```bash
-  docker logs flaresolverr --tail 20
-  ```
-
-### FlareSolverr ne résout pas les challenges Cloudflare
-- Certains sites ont des protections anti-bot avancées que FlareSolverr ne peut pas contourner
-- Vérifie que FlareSolverr est à jour :
-  ```bash
-  docker logs flaresolverr --tail 20
-  ```
-
 ---
 
 ## 🚀 Diagnostic rapide
 
-Avant de chercher un problème spécifique, lance ces commandes pour avoir une vue d'ensemble :
+Avant de chercher un problème spécifique, lance ces commandes depuis le dossier du hub (ex : `/opt/hub_multimedia`) pour avoir une vue d'ensemble :
 
 ### Vérifier l'état de tous les containers
-
-## 📋 Sommaire
-
-- [🚀 Diagnostic rapide](#-diagnostic-rapide)
-docker exec sonarr ping -c 2 172.19.0.5
+```bash
+docker compose ps
 ```
+
+### Vérifier quel serveur multimédia est activé
+```bash
+grep COMPOSE_PROFILES .env
+```
+> `plex` → Plex + Tautulli, `jellyfin` → Jellyfin. Un service d'un profil non activé n'apparaît pas dans `docker compose ps` : c'est normal.
+
+### Vérifier que le VPN fonctionne
+```bash
+docker logs gluetun --tail 20
+docker exec gluetun wget -qO- https://ipinfo.io/ip
+```
+
+### Vérifier l'espace disque
+```bash
 df -h /data /data2 /app
+```
 
 ---
 
@@ -475,6 +211,51 @@ Le DNS doit pointer vers un serveur VPN, pas vers ton DNS local.
   ```
 - Redémarre Plex : `docker start plex`
 - Si la réparation échoue, restaure la sauvegarde : `cp "${DB_PATH}/com.plexapp.plugins.library.db.backup" "${DB_PATH}/com.plexapp.plugins.library.db"`
+
+---
+
+## 🪼 Jellyfin
+
+> Section valable uniquement si `COMPOSE_PROFILES` contient `jellyfin`.
+
+### Jellyfin ne démarre pas ou redémarre en boucle (permissions)
+- Jellyfin tourne avec l'utilisateur `PUID:PGID` du `.env` (pas en root). Ses dossiers doivent lui appartenir :
+  ```bash
+  sudo chown -R 1000:1000 /app/jellyfin
+  docker compose up -d jellyfin
+  ```
+- Consulte les logs : `docker logs jellyfin --tail 50`
+
+### Jellyfin ne voit pas mes fichiers
+- Dans Jellyfin, les médias sont montés dans le container sous `/media` (pour `/data`) et `/media2` (pour `/data2`)
+- Ajoute tes bibliothèques en pointant vers ces chemins, pas vers `/data`
+- Vérifie que les montages NAS sont actifs : `mount | grep -E "/data|/data2"`
+
+### Impossible d'enregistrer les images ou fichiers NFO à côté des médias
+- Les médias sont montés en **lecture seule** (`:ro`) par sécurité
+- Laisse Jellyfin stocker les métadonnées dans sa propre configuration (option par défaut), ou retire `:ro` dans le docker-compose si tu veux vraiment écrire dans les dossiers médias
+
+### Jellyfin n'est pas détecté automatiquement par les applications
+- La découverte automatique utilise le port `7359/udp` : vérifie qu'il n'est pas bloqué par un firewall
+- Sinon, saisis l'adresse à la main dans l'application : `http://IP_DU_SERVEUR:8096`
+- Pour un accès via un nom de domaine, renseigne `JELLYFIN_PUBLISHED_URL` dans le `.env`
+
+### Le transcodage est lent
+- Active l'accélération matérielle : décommente le bloc `devices: - /dev/dri:/dev/dri` du service `jellyfin`
+- Ajoute l'utilisateur du container au groupe vidéo si nécessaire (`group_add` avec le GID de `/dev/dri/renderD128`) :
+  ```bash
+  stat -c '%g' /dev/dri/renderD128
+  ```
+- Puis dans Jellyfin : Tableau de bord → Lecture → Transcodage → choisis l'accélération (QSV ou VAAPI)
+
+### Passer de Plex à Jellyfin (ou l'inverse)
+- Modifie `COMPOSE_PROFILES` dans le `.env` (`plex` ou `jellyfin`)
+- Arrête l'ancien serveur puis relance la stack :
+  ```bash
+  docker compose --profile plex --profile jellyfin down
+  docker compose up -d
+  ```
+- Pense à reconfigurer le serveur multimédia dans Seerr (Settings → Plex / Jellyfin)
 
 ---
 
@@ -727,12 +508,14 @@ curl -f http://localhost:6767/api
 
 ## 🎬 Seerr / Demandes
 
-### Seerr ne se connecte pas à Plex
-- Vérifie que Plex est en cours d'exécution et accessible
-- Dans Seerr, utilise l'IP du serveur (pas `localhost`) car Plex est en mode `host` :
+### Seerr ne se connecte pas à Plex ou Jellyfin
+- **Plex** : Plex est en mode `host`, utilise donc l'IP du serveur (pas `localhost`) :
   - Adresse : `http://IP_DU_SERVEUR:32400`
-- Vérifie que ton token Plex est valide dans les paramètres de Seerr
-
+  - Vérifie que ton token Plex est valide dans les paramètres de Seerr
+- **Jellyfin** : Jellyfin est sur le réseau Docker du hub, utilise son nom de container :
+  - Adresse : `http://jellyfin:8096`
+  - Utilise un compte **administrateur** Jellyfin lors de la configuration
+- Vérifie que le serveur multimédia tourne : `docker compose ps`
 ### Seerr ne se connecte pas à Sonarr/Radarr
 - Utilise les adresses du réseau Docker :
   - Sonarr : `http://172.19.0.6:8989`
@@ -794,6 +577,8 @@ docker logs seerr --tail 20
 
 ## 📊 Tautulli
 
+> Section valable uniquement si `COMPOSE_PROFILES` contient `plex` (Tautulli ne fonctionne qu'avec Plex).
+
 ### Tautulli ne voit pas l'activité Plex
 - Vérifie la connexion à Plex dans Settings → Plex Media Server
 - L'adresse doit être l'IP du serveur (pas `localhost`, car Tautulli n'est pas en host mode)
@@ -843,7 +628,7 @@ Portainer se verrouille automatiquement si le compte admin n'est pas créé dans
 - Vérifie que le fichier docker-compose est valide (pas d'erreurs de syntaxe YAML)
 - Valide la syntaxe :
   ```bash
-  docker compose -f /opt/hub_multimedia/docker_compose.yml config --quiet
+  docker compose -f /opt/hub_multimedia/docker-compose.yml config --quiet
   ```
 - Vérifie que toutes les variables du `.env` sont renseignées
 - Consulte les logs dans Portainer : container → Logs
@@ -940,7 +725,7 @@ Si les logs deviennent trop volumineux, configure la rotation dans `/etc/docker/
 - Vérifie que Prowlarr est connecté et synchronisé avec Lidarr
 - Configuration en Sonarr/Radarr : Settings → Apps - Ajoute Prowlarr comme source d'indexers
 - Pour récupérer de la musique, configure un client de téléchargement (qBittorrent) dans Lidarr
-    "max-size": "10m",
+- Si la recherche d'artistes échoue avec une erreur de connexion aux métadonnées, c'est souvent un problème DNS : Lidarr utilise le serveur défini par `LIDARR_DNS` dans le `.env` (par défaut `1.1.1.1`). Essaie une autre valeur (ex : `9.9.9.9`) puis `docker compose up -d lidarr`
 ### Les fichiers de musique ne sont pas détectés
 - Vérifie que les dossiers `/data` et `/data2` sont correctement accessibles dans Lidarr
 - Ajoute un chemin racine (Root Folder) pointant vers `/data/music` ou `/data2/music`
@@ -1039,15 +824,18 @@ Si un container refuse de démarrer avec « port already in use » :
 ### Créer une sauvegarde
 Le script de sauvegarde automatique est disponible :
 ```bash
-sudo bash /opt/hub_multimedia/auto_deploy/save_hub.sh
+sudo bash /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh
 ```
 Les sauvegardes sont stockées dans `/opt/backups/hub_multimedia/`.
 
 ### Restaurer une sauvegarde
 ```bash
-sudo bash /opt/hub_multimedia/not_check_in_test/restore_hub.sh
+cd /opt/hub_multimedia
+sudo docker compose down
+sudo tar -xzf /opt/backups/hub_multimedia/backup_YYYY-MM-DD_HH-MM.tar.gz -C /
+sudo docker compose up -d
 ```
-Le script affiche les sauvegardes disponibles et te permet de choisir laquelle restaurer.
+Remplace `YYYY-MM-DD_HH-MM` par la date de la sauvegarde voulue (`ls /opt/backups/hub_multimedia/`).
 
 > ⚠️ La restauration écrase les configurations actuelles. Assure-toi de faire une sauvegarde avant si nécessaire.
 
@@ -1068,7 +856,7 @@ sudo crontab -e
 ```
 Ajoute cette ligne pour une sauvegarde quotidienne à 3h du matin :
 ```
-0 3 * * * /bin/bash /opt/hub_multimedia/auto_deploy/save_hub.sh >> /var/log/hub_backup.log 2>&1
+0 3 * * * /bin/bash /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh >> /var/log/hub_backup.log 2>&1
 ```
 
 ---
@@ -1077,14 +865,12 @@ Ajoute cette ligne pour une sauvegarde quotidienne à 3h du matin :
 
 ### Mettre à jour tous les containers
 ```bash
-sudo bash /opt/hub_multimedia/not_check_in_test/update_hub.sh
+cd /opt/hub_multimedia
+sudo bash /chemin/vers/hub_multimedia/branches/autodeploy/auto_deploy/save_hub.sh   # sauvegarde préventive (recommandé)
+docker compose pull
+docker compose up -d
+docker image prune -f
 ```
-Le script fait automatiquement :
-1. Une sauvegarde préventive
-2. Le téléchargement des nouvelles images (`docker compose pull`)
-3. Le redéploiement des containers
-4. Le nettoyage des anciennes images
-
 ### Mettre à jour un seul service
 ```bash
 cd /opt/hub_multimedia
@@ -1098,10 +884,7 @@ docker compose up -d <nom_du_service>
   docker logs <nom_du_service> --tail 50
   ```
 - Vérifie si une migration de base de données est nécessaire (fréquent avec Sonarr/Radarr/Prowlarr)
-- En dernier recours, restaure la sauvegarde faite avant la mise à jour :
-  ```bash
-  sudo bash /opt/hub_multimedia/not_check_in_test/restore_hub.sh
-  ```
+- En dernier recours, restaure la sauvegarde faite avant la mise à jour (voir [README_SAVE_HUB.md](branches/autodeploy/auto_deploy/README_SAVE_HUB.md#-restauration-dune-sauvegarde))
 
 ---
 

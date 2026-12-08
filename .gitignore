@@ -1,1 +1,4 @@
 traefik/
+
+# Fichiers .env réels (secrets VPN) : seul .env.example est versionné
+.env
